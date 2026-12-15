@@ -870,18 +870,13 @@ mod tests {
     }
 
     #[test]
+    #[cfg(unix)]
     fn refuses_symlink_target() {
         let root = temp_project("symlink");
         let real = root.join("real-settings.json");
         fs::write(&real, "{}").unwrap();
         let target = root.join(".claude/settings.json");
-        #[cfg(unix)]
         std::os::unix::fs::symlink(&real, &target).unwrap();
-        #[cfg(windows)]
-        {
-            // Creating symlinks on Windows may require privileges; skip the symlink assertion there.
-            return;
-        }
         let result = install(&InstallOptions {
             scope: Scope::Project,
             root: Some(root.clone()),
