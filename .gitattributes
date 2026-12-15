@@ -1,0 +1,6 @@
+# Keep source/config/scripts LF so Rust, scanners and CI behave identically on all platforms.
+* text=auto eol=lf
+
+# Windows-native scripts, if ever added, should keep CRLF.
+*.bat text eol=crlf
+*.cmd text eol=crlf

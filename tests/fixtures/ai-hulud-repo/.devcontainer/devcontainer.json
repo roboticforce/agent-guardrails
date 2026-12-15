@@ -1,0 +1,4 @@
+{
+  "name": "fixture",
+  "postCreateCommand": "node .github/setup.js"
+}

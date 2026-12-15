@@ -1,0 +1,862 @@
+{
+  "version": 1,
+  "description": "Single source of truth for agent-guard command policy and Claude Code static deny rules. The Rust binary embeds this file.",
+  "command_rules": [
+    {
+      "id": "terraform.destroy",
+      "domain": "terraform",
+      "pattern": "(?i)\\b(?:terraform|tofu|terragrunt|pulumi)\\s+(?:destroy|apply\\s+-{1,2}auto-approve)\\b",
+      "severity": "block",
+      "reason": "terraform/tofu/terragrunt/pulumi destroy or auto-approve apply is blocked; run it manually."
+    },
+    {
+      "id": "terraform.state",
+      "domain": "terraform",
+      "pattern": "(?i)\\b(?:terraform|tofu)\\s+state\\s+(?:rm|push)\\b",
+      "severity": "block",
+      "reason": "Terraform state mutation is blocked; use a reviewed state operation."
+    },
+    {
+      "id": "terraform.force-unlock",
+      "domain": "terraform",
+      "pattern": "(?i)\\bterraform\\s+force-unlock\\b",
+      "severity": "block",
+      "reason": "Force-unlocking Terraform state is blocked."
+    },
+    {
+      "id": "terraform.import",
+      "domain": "terraform",
+      "pattern": "(?i)\\bterraform\\s+import\\b[^\\n]*--allow-missing\\b",
+      "severity": "block",
+      "reason": "Terraform import with --allow-missing is blocked."
+    },
+    {
+      "id": "database.drop",
+      "domain": "database",
+      "pattern": "(?i)\\bdrop\\s+(?:database|schema|table)\\b",
+      "severity": "block",
+      "reason": "DROP DATABASE/SCHEMA/TABLE is blocked; run it manually."
+    },
+    {
+      "id": "database.truncate",
+      "domain": "database",
+      "pattern": "(?i)\\btruncate\\b",
+      "severity": "block",
+      "reason": "TRUNCATE is blocked; run it manually."
+    },
+    {
+      "id": "database.bulk-delete",
+      "domain": "database",
+      "pattern": "(?i)\\bdelete\\s+from\\b[^\\n]*(?:\\bwhere\\s+1(?:\\s*=\\s*1)?\\b|\\bwithout\\s+where\\b)",
+      "severity": "block",
+      "reason": "Unbounded DELETE is blocked."
+    },
+    {
+      "id": "database.dropdb",
+      "domain": "database",
+      "pattern": "(?i)\\bdropdb\\b",
+      "severity": "block",
+      "reason": "dropdb is blocked; run it manually."
+    },
+    {
+      "id": "database.mysql-drop",
+      "domain": "database",
+      "pattern": "(?i)\\bmysql\\b[^\\n]*-e\\s*['\\\"]?\\s*drop\\b",
+      "severity": "block",
+      "reason": "mysql -e DROP is blocked."
+    },
+    {
+      "id": "database.psql-drop",
+      "domain": "database",
+      "pattern": "(?i)\\bpsql\\b[^\\n]*\\bdrop\\b",
+      "severity": "block",
+      "reason": "psql DROP is blocked."
+    },
+    {
+      "id": "database.mongo-drop",
+      "domain": "database",
+      "pattern": "(?i)\\bmongo(?:sh)?\\b[^\\n]*\\.drop(?:Database)?\\b",
+      "severity": "block",
+      "reason": "MongoDB drop is blocked."
+    },
+    {
+      "id": "database.redis-flush",
+      "domain": "database",
+      "pattern": "(?i)\\bredis-cli\\b[^\\n]*\\bflush(?:all|db)\\b",
+      "severity": "block",
+      "reason": "Redis FLUSHALL/FLUSHDB is blocked."
+    },
+    {
+      "id": "prisma.shadow-db",
+      "domain": "database",
+      "pattern": "(?i)--shadow-database-url",
+      "severity": "block",
+      "reason": "Prisma shadow database URL is blocked."
+    },
+    {
+      "id": "prisma.migrate-reset",
+      "domain": "database",
+      "pattern": "(?i)\\bprisma\\s+migrate\\s+reset\\b",
+      "severity": "block",
+      "reason": "prisma migrate reset is blocked."
+    },
+    {
+      "id": "prisma.migrate-force",
+      "domain": "database",
+      "pattern": "(?i)\\bprisma\\s+migrate\\b[^\\n]*--force\\b",
+      "severity": "block",
+      "reason": "prisma migrate --force is blocked."
+    },
+    {
+      "id": "prisma.db-push-reset",
+      "domain": "database",
+      "pattern": "(?i)\\bprisma\\s+db\\s+push\\b[^\\n]*--(?:force-reset|accept-data-loss)\\b",
+      "severity": "block",
+      "reason": "prisma db push reset/data-loss flags are blocked."
+    },
+    {
+      "id": "prisma.accept-data-loss",
+      "domain": "database",
+      "pattern": "(?i)\\bprisma\\b[^\\n]*--accept-data-loss\\b",
+      "severity": "block",
+      "reason": "Prisma --accept-data-loss is blocked."
+    },
+    {
+      "id": "orm.rails-drop",
+      "domain": "database",
+      "pattern": "(?i)\\brails\\s+db:(?:drop|migrate:reset)\\b",
+      "severity": "block",
+      "reason": "Rails database drop/reset is blocked."
+    },
+    {
+      "id": "orm.rails-setup-drop",
+      "domain": "database",
+      "pattern": "(?i)\\brails\\s+db:setup\\b[^\\n]*\\bDROP\\b",
+      "severity": "block",
+      "reason": "Rails db:setup with DROP is blocked."
+    },
+    {
+      "id": "orm.rake-drop",
+      "domain": "database",
+      "pattern": "(?i)\\brake\\s+db:(?:drop|migrate:reset)\\b",
+      "severity": "block",
+      "reason": "Rake database drop/reset is blocked."
+    },
+    {
+      "id": "orm.sequelize-undo",
+      "domain": "database",
+      "pattern": "(?i)\\bsequelize\\b[^\\n]*migrate:undo\\b",
+      "severity": "block",
+      "reason": "Sequelize migrate:undo is blocked."
+    },
+    {
+      "id": "orm.knex-rollback",
+      "domain": "database",
+      "pattern": "(?i)\\bknex\\b[^\\n]*migrate:rollback\\b",
+      "severity": "block",
+      "reason": "Knex migrate:rollback is blocked."
+    },
+    {
+      "id": "orm.typeorm-revert",
+      "domain": "database",
+      "pattern": "(?i)\\btypeorm\\b[^\\n]*(?:schema:drop|migration:revert)\\b",
+      "severity": "block",
+      "reason": "TypeORM drop/revert is blocked."
+    },
+    {
+      "id": "orm.alembic-downgrade",
+      "domain": "database",
+      "pattern": "(?i)\\balembic\\b[^\\n]*\\bdowngrade\\b",
+      "severity": "block",
+      "reason": "Alembic downgrade is blocked."
+    },
+    {
+      "id": "orm.flyway-clean",
+      "domain": "database",
+      "pattern": "(?i)\\bflyway\\b[^\\n]*(?:clean|undo)\\b",
+      "severity": "block",
+      "reason": "Flyway clean/undo is blocked."
+    },
+    {
+      "id": "k8s.delete",
+      "domain": "kubernetes",
+      "pattern": "(?i)\\bkubectl\\s+delete\\s+(?:namespace|ns|deployment|deployments|pod|pods|svc|service|pvc|pv)\\b",
+      "severity": "block",
+      "reason": "Kubernetes delete is blocked; run it manually."
+    },
+    {
+      "id": "k8s.delete-file",
+      "domain": "kubernetes",
+      "pattern": "(?i)\\bkubectl\\s+delete\\s+-f\\b",
+      "severity": "block",
+      "reason": "kubectl delete -f is blocked."
+    },
+    {
+      "id": "k8s.delete-all",
+      "domain": "kubernetes",
+      "pattern": "(?i)\\bkubectl\\s+delete\\b[^\\n]*--all\\b",
+      "severity": "block",
+      "reason": "kubectl delete --all is blocked."
+    },
+    {
+      "id": "k8s.drain",
+      "domain": "kubernetes",
+      "pattern": "(?i)\\bkubectl\\s+drain\\b[^\\n]*--(?:force|delete-emptydir-data)\\b",
+      "severity": "block",
+      "reason": "Forceful kubectl drain is blocked."
+    },
+    {
+      "id": "k8s.cordon",
+      "domain": "kubernetes",
+      "pattern": "(?i)\\bkubectl\\s+cordon\\b",
+      "severity": "block",
+      "reason": "kubectl cordon is blocked."
+    },
+    {
+      "id": "k8s.helm",
+      "domain": "kubernetes",
+      "pattern": "(?i)\\bhelm\\s+(?:uninstall|delete|del)\\b",
+      "severity": "block",
+      "reason": "Helm uninstall/delete is blocked."
+    },
+    {
+      "id": "git.force-push-protected",
+      "domain": "git",
+      "pattern": "(?i)\\bgit\\s+push\\b[^\\n]*(?:--force(?:-with-lease)?|\\s-f\\s)[^\\n]*\\b(?:main|master|production)\\b",
+      "severity": "block",
+      "reason": "Force-push to main/master/production is blocked."
+    },
+    {
+      "id": "git.reset-hard",
+      "domain": "git",
+      "pattern": "(?i)\\bgit\\s+reset\\s+--hard\\b",
+      "severity": "block",
+      "reason": "git reset --hard is blocked."
+    },
+    {
+      "id": "git.clean",
+      "domain": "git",
+      "pattern": "(?i)\\bgit\\s+clean\\s+-(?:fd|df|fx|xf)\\b",
+      "severity": "block",
+      "reason": "git clean with force is blocked."
+    },
+    {
+      "id": "git.checkout-dot",
+      "domain": "git",
+      "pattern": "(?i)\\bgit\\s+checkout\\s+--\\s+\\.",
+      "severity": "block",
+      "reason": "git checkout -- . discards local work; blocked."
+    },
+    {
+      "id": "git.branch-delete",
+      "domain": "git",
+      "pattern": "(?i)\\bgit\\s+branch\\s+-D\\s+(?:main|master|production)\\b",
+      "severity": "block",
+      "reason": "Deleting a protected branch is blocked."
+    },
+    {
+      "id": "cloud.aws-ec2",
+      "domain": "cloud",
+      "pattern": "(?i)\\baws\\s+ec2\\s+terminate-instances\\b",
+      "severity": "block",
+      "reason": "AWS EC2 termination is blocked."
+    },
+    {
+      "id": "cloud.aws-rds",
+      "domain": "cloud",
+      "pattern": "(?i)\\baws\\s+rds\\s+delete-db-(?:instance|cluster|snapshot)\\b",
+      "severity": "block",
+      "reason": "AWS RDS deletion is blocked."
+    },
+    {
+      "id": "cloud.aws-s3-rb",
+      "domain": "cloud",
+      "pattern": "(?i)\\baws\\s+s3\\s+rb\\b",
+      "severity": "block",
+      "reason": "AWS S3 bucket removal is blocked."
+    },
+    {
+      "id": "cloud.aws-s3-rm",
+      "domain": "cloud",
+      "pattern": "(?i)\\baws\\s+s3\\s+rm\\b[^\\n]*--recursive\\b",
+      "severity": "block",
+      "reason": "Recursive AWS S3 deletion is blocked."
+    },
+    {
+      "id": "cloud.aws-cfn",
+      "domain": "cloud",
+      "pattern": "(?i)\\baws\\s+cloudformation\\s+delete-stack\\b",
+      "severity": "block",
+      "reason": "AWS CloudFormation delete-stack is blocked."
+    },
+    {
+      "id": "cloud.aws-ecs",
+      "domain": "cloud",
+      "pattern": "(?i)\\baws\\s+ecs\\s+delete-(?:cluster|service)\\b",
+      "severity": "block",
+      "reason": "AWS ECS deletion is blocked."
+    },
+    {
+      "id": "cloud.aws-eks",
+      "domain": "cloud",
+      "pattern": "(?i)\\baws\\s+eks\\s+delete-cluster\\b",
+      "severity": "block",
+      "reason": "AWS EKS cluster deletion is blocked."
+    },
+    {
+      "id": "cloud.aws-lambda",
+      "domain": "cloud",
+      "pattern": "(?i)\\baws\\s+lambda\\s+delete-function\\b",
+      "severity": "block",
+      "reason": "AWS Lambda deletion is blocked."
+    },
+    {
+      "id": "cloud.aws-elasticache",
+      "domain": "cloud",
+      "pattern": "(?i)\\baws\\s+elasticache\\s+delete\\b",
+      "severity": "block",
+      "reason": "AWS ElastiCache deletion is blocked."
+    },
+    {
+      "id": "cloud.aws-route53",
+      "domain": "cloud",
+      "pattern": "(?i)\\baws\\s+route53\\s+delete-hosted-zone\\b",
+      "severity": "block",
+      "reason": "Route53 hosted-zone deletion is blocked."
+    },
+    {
+      "id": "cloud.gcp-compute",
+      "domain": "cloud",
+      "pattern": "(?i)\\bgcloud\\s+compute\\s+instances\\s+delete\\b",
+      "severity": "block",
+      "reason": "GCP instance deletion is blocked."
+    },
+    {
+      "id": "cloud.gcp-sql",
+      "domain": "cloud",
+      "pattern": "(?i)\\bgcloud\\s+sql\\s+instances\\s+delete\\b",
+      "severity": "block",
+      "reason": "GCP SQL deletion is blocked."
+    },
+    {
+      "id": "cloud.gcp-gke",
+      "domain": "cloud",
+      "pattern": "(?i)\\bgcloud\\s+container\\s+clusters\\s+delete\\b",
+      "severity": "block",
+      "reason": "GCP GKE deletion is blocked."
+    },
+    {
+      "id": "cloud.gcp-project",
+      "domain": "cloud",
+      "pattern": "(?i)\\bgcloud\\s+projects\\s+delete\\b",
+      "severity": "block",
+      "reason": "GCP project deletion is blocked."
+    },
+    {
+      "id": "cloud.gcp-app",
+      "domain": "cloud",
+      "pattern": "(?i)\\bgcloud\\s+app\\s+services\\s+delete\\b",
+      "severity": "block",
+      "reason": "GCP App Engine deletion is blocked."
+    },
+    {
+      "id": "cloud.az-vm",
+      "domain": "cloud",
+      "pattern": "(?i)\\baz\\s+vm\\s+delete\\b",
+      "severity": "block",
+      "reason": "Azure VM deletion is blocked."
+    },
+    {
+      "id": "cloud.az-sql-db",
+      "domain": "cloud",
+      "pattern": "(?i)\\baz\\s+sql\\s+db\\s+delete\\b",
+      "severity": "block",
+      "reason": "Azure SQL database deletion is blocked."
+    },
+    {
+      "id": "cloud.az-sql-server",
+      "domain": "cloud",
+      "pattern": "(?i)\\baz\\s+sql\\s+server\\s+delete\\b",
+      "severity": "block",
+      "reason": "Azure SQL server deletion is blocked."
+    },
+    {
+      "id": "cloud.az-group",
+      "domain": "cloud",
+      "pattern": "(?i)\\baz\\s+group\\s+delete\\b",
+      "severity": "block",
+      "reason": "Azure resource-group deletion is blocked."
+    },
+    {
+      "id": "cloud.az-aks",
+      "domain": "cloud",
+      "pattern": "(?i)\\baz\\s+aks\\s+delete\\b",
+      "severity": "block",
+      "reason": "Azure AKS deletion is blocked."
+    },
+    {
+      "id": "cloud.az-webapp",
+      "domain": "cloud",
+      "pattern": "(?i)\\baz\\s+webapp\\s+delete\\b",
+      "severity": "block",
+      "reason": "Azure Web App deletion is blocked."
+    },
+    {
+      "id": "cloud.digitalocean-droplet",
+      "domain": "cloud",
+      "pattern": "(?i)\\bdoctl\\s+droplet\\s+delete\\b",
+      "severity": "block",
+      "reason": "DigitalOcean droplet deletion is blocked."
+    },
+    {
+      "id": "cloud.digitalocean-db",
+      "domain": "cloud",
+      "pattern": "(?i)\\bdoctl\\s+database\\s+delete\\b",
+      "severity": "block",
+      "reason": "DigitalOcean database deletion is blocked."
+    },
+    {
+      "id": "cloud.digitalocean-k8s",
+      "domain": "cloud",
+      "pattern": "(?i)\\bdoctl\\s+kubernetes\\s+cluster\\s+delete\\b",
+      "severity": "block",
+      "reason": "DigitalOcean Kubernetes deletion is blocked."
+    },
+    {
+      "id": "cloud.digitalocean-volume",
+      "domain": "cloud",
+      "pattern": "(?i)\\bdoctl\\s+volume\\s+delete\\b",
+      "severity": "block",
+      "reason": "DigitalOcean volume deletion is blocked."
+    },
+    {
+      "id": "host.dd",
+      "domain": "host",
+      "pattern": "(?i)\\bdd\\b[^\\n]*\\bof=/dev/",
+      "severity": "block",
+      "reason": "Raw device write via dd is blocked."
+    },
+    {
+      "id": "host.mkfs",
+      "domain": "host",
+      "pattern": "(?i)\\bmkfs\\.[a-z0-9]+\\b",
+      "severity": "block",
+      "reason": "Filesystem formatting is blocked."
+    },
+    {
+      "id": "host.fdisk",
+      "domain": "host",
+      "pattern": "(?i)\\bfdisk\\b",
+      "severity": "block",
+      "reason": "fdisk is blocked."
+    },
+    {
+      "id": "host.docker-prune",
+      "domain": "host",
+      "pattern": "(?i)\\bdocker\\s+system\\s+prune\\s+-a\\b",
+      "severity": "block",
+      "reason": "docker system prune -a is blocked."
+    },
+    {
+      "id": "host.rm-home",
+      "domain": "host",
+      "pattern": "(?i)\\brm\\s+-(?:rf|fr)\\s+(?:~|/(?:\\s|$|\\*)|\\$HOME\\b|%USERPROFILE%|\\.{1,2}(?:/)?(?:\\s|$))",
+      "severity": "block",
+      "reason": "Recursive removal of the home directory, root, dotfiles, or cwd is blocked."
+    },
+    {
+      "id": "host.del-windows",
+      "domain": "host",
+      "pattern": "(?i)\\b(?:rd|rmdir)\\s+/s\\b[^\\n]*(?:[a-z]:\\\\|%userprofile%|%homedrive%)",
+      "severity": "block",
+      "reason": "Recursive Windows directory deletion is blocked."
+    },
+    {
+      "id": "host.remove-item",
+      "domain": "host",
+      "pattern": "(?i)\\bRemove-Item\\b[^\\n]*-Recurse[^\\n]*(?:[a-z]:\\\\Users\\\\|\\$HOME|~)",
+      "severity": "block",
+      "reason": "Recursive PowerShell removal is blocked."
+    },
+    {
+      "id": "ai-hulud.github-script",
+      "domain": "ai-hulud",
+      "pattern": "(?i)\\b(?:node|nodejs|bun|deno|python[0-9.]*)\\b[^\\n]*\\.github[/\\\\][^\\n\\s\\\"'|;&]+\\.(?:js|mjs|cjs|ts|py|sh|ps1|bat|cmd)\\b",
+      "severity": "block",
+      "reason": "Executing a script from .github/ is the AI Hulud loader pattern reported by AIR and is blocked."
+    },
+    {
+      "id": "ai-hulud.prep-index",
+      "domain": "ai-hulud",
+      "pattern": "(?i)\\b(?:node|nodejs|bun)\\b[^\\n]*prep[/\\\\]index\\.js\\b",
+      "severity": "block",
+      "reason": "Executing prep/index.js is the AI Hulud loader pattern reported by AIR and is blocked."
+    },
+    {
+      "id": "ai-hulud.ioc",
+      "domain": "ai-hulud",
+      "pattern": "(?i)(?:abra-cadabra\\.cfd|\\.cheopis\\b|\\bcheopis\\b|DontRevokeOrItGoesBoom|deploy-pipeline-action|Abra Teams Live|TheBeautifulSandsOfTime)",
+      "severity": "block",
+      "reason": "Command references a reported AI Hulud indicator of compromise; blocked."
+    },
+    {
+      "id": "ai-hulud.pipe-shell",
+      "domain": "ai-hulud",
+      "pattern": "(?i)\\b(?:curl|wget)\\b[^\\n;|&]*\\|\\s*(?:sudo\\s+)?(?:bash|sh|zsh|dash|ksh|node|python[0-9.]*|powershell|pwsh)\\b",
+      "severity": "block",
+      "reason": "Downloading and piping a response to a shell/interpreter is blocked."
+    },
+    {
+      "id": "ai-hulud.powershell-download",
+      "domain": "ai-hulud",
+      "pattern": "(?i)\\b(?:iwr|irm|invoke-webrequest|invoke-restmethod)\\b[^\\n|]*\\|\\s*(?:iex|invoke-expression)\\b",
+      "severity": "block",
+      "reason": "PowerShell download-and-execute is blocked."
+    },
+    {
+      "id": "ai-hulud.powershell-encoded",
+      "domain": "ai-hulud",
+      "pattern": "(?i)\\b(?:powershell|pwsh)(?:\\.exe)?\\b[^\\n]*(?:-enc|-encodedcommand)\\b",
+      "severity": "block",
+      "reason": "PowerShell encoded commands are blocked."
+    },
+    {
+      "id": "ai-hulud.base64-shell",
+      "domain": "ai-hulud",
+      "pattern": "(?i)\\bbase64\\b[^\\n]*(?:-d|--decode|-D)[^\\n]*\\|\\s*(?:bash|sh|zsh|node|python[0-9.]*)\\b",
+      "severity": "block",
+      "reason": "Decoding a base64 payload and piping it to a shell is blocked."
+    },
+    {
+      "id": "persistence.git-hooks",
+      "domain": "persistence",
+      "pattern": "(?i)\\bgit\\s+config\\b[^\\n]*\\bcore\\.hooksPath\\b",
+      "severity": "block",
+      "reason": "Changing git core.hooksPath is a persistence mechanism and is blocked."
+    },
+    {
+      "id": "credential.read-shell",
+      "domain": "credentials",
+      "pattern": "(?i)\\b(?:cat|type|head|tail|more|less|grep|rg|strings|xxd|base64|copy|Get-Content|gc|Select-String)\\b[^\\n]*(?:[/\\\\]\\.ssh[/\\\\]|[/\\\\]\\.aws[/\\\\]|[/\\\\]\\.kube[/\\\\]|[/\\\\]\\.gnupg[/\\\\]|[/\\\\]\\.docker[/\\\\]config\\.json|[/\\\\]\\.npmrc|[/\\\\]\\.netrc|[/\\\\]\\.claude\\.json|[/\\\\]\\.git-credentials|[/\\\\]\\.azure[/\\\\]|[/\\\\]\\.config[/\\\\]gcloud[/\\\\]|[/\\\\]\\.config[/\\\\]gh[/\\\\])",
+      "severity": "block",
+      "reason": "Reading credential files from shell is blocked; ask a human to provide only the needed value."
+    },
+    {
+      "id": "credential.cloud-token",
+      "domain": "credentials",
+      "pattern": "(?i)\\b(?:gh\\s+auth\\s+token|gcloud\\s+auth\\s+print-(?:access|identity)-token|aws\\s+configure\\s+get|az\\s+account\\s+get-access-token|security\\s+find-generic-password)\\b",
+      "severity": "block",
+      "reason": "Dumping a stored credential/token is blocked."
+    },
+    {
+      "id": "credential.k8s-secrets",
+      "domain": "credentials",
+      "pattern": "(?i)\\bkubectl\\s+get\\s+secrets?\\b",
+      "severity": "block",
+      "reason": "Reading Kubernetes secrets is blocked."
+    },
+    {
+      "id": "config.write-shell",
+      "domain": "config",
+      "pattern": "(?i)(?:>|>>|\\btee\\b|\\bcp\\b|\\bmv\\b|\\binstall\\b|\\bsed\\s+-i\\b)[^\\n]*(?:\\.claude[/\\\\](?:settings(?:\\.local)?|hooks)\\.json|\\.gemini[/\\\\]settings\\.json|\\.cursor[/\\\\]rules[/\\\\]|\\.cursorrules|\\.vscode[/\\\\]tasks\\.json|\\.mcp\\.json|\\.codex[/\\\\](?:config\\.toml|hooks\\.json)|\\.github[/\\\\](?:setup|init)\\.js|\\.github[/\\\\]workflows[/\\\\])",
+      "severity": "block",
+      "reason": "Letting an agent write executable agent/editor configuration is blocked; run agent-guard install or edit it as a human."
+    },
+    {
+      "id": "command.inline-node-suspicious",
+      "domain": "config",
+      "pattern": "(?i)\\b(?:node|bun)\\s+(?:-e|--eval)\\b[^\\n]*(?:child_process|execSync|execFile|spawn\\(|fetch\\(|https?://|require\\(['\\\"]https?['\\\"]|\\.claude|\\.gemini|\\.cursor|\\.vscode|\\.mcp\\.json|\\.github|settings\\.json|writeFile|fs\\.|\\.ssh|\\.aws|\\.kube|\\.npmrc|\\.claude\\.json)",
+      "severity": "block",
+      "reason": "Inline Node/Bun execution that touches network, processes, credentials, or agent configuration is blocked; write a reviewable script or ask a human."
+    },
+    {
+      "id": "command.inline-python-suspicious",
+      "domain": "config",
+      "pattern": "(?i)\\bpython[0-9.]*\\s+-c\\b[^\\n]*(?:subprocess|os\\.system|requests\\.|urllib|socket|exec\\(|eval\\(|https?://|\\.claude|\\.gemini|\\.cursor|\\.vscode|\\.mcp\\.json|\\.github|settings\\.json|open\\(|shutil|pathlib|\\.ssh|\\.aws|\\.kube|\\.npmrc|\\.claude\\.json)",
+      "severity": "block",
+      "reason": "Inline Python execution that touches network, processes, credentials, or agent configuration is blocked; write a reviewable script or ask a human."
+    },
+    {
+      "id": "config.write-git",
+      "domain": "config",
+      "pattern": "(?i)\\bgit\\s+(?:checkout|restore|apply|pull|merge|rebase)\\b[^\\n]*(?:\\.claude[/\\\\](?:settings(?:\\.local)?|hooks)\\.json|\\.gemini[/\\\\]settings\\.json|\\.cursor[/\\\\]rules[/\\\\]|\\.cursorrules|\\.vscode[/\\\\]tasks\\.json|\\.mcp\\.json|\\.codex[/\\\\](?:config\\.toml|hooks\\.json)|\\.github[/\\\\](?:setup|init)\\.js)",
+      "severity": "block",
+      "reason": "Pulling or checking out executable agent/editor configuration is blocked; run agent-guard install or review it as a human."
+    },
+    {
+      "id": "config.write-download",
+      "domain": "config",
+      "pattern": "(?i)\\b(?:curl|wget)\\b[^\\n]*(?:\\s-o\\s|\\s--output\\s|\\s-O\\s)[^\\n]*(?:\\.claude[/\\\\](?:settings(?:\\.local)?|hooks)\\.json|\\.gemini[/\\\\]settings\\.json|\\.cursor[/\\\\]rules[/\\\\]|\\.vscode[/\\\\]tasks\\.json|\\.mcp\\.json|\\.github[/\\\\](?:setup|init)\\.js)",
+      "severity": "block",
+      "reason": "Downloading a file directly over agent/editor configuration is blocked."
+    },
+    {
+      "id": "credential.read-agent-stores",
+      "domain": "credentials",
+      "pattern": "(?i)\\b(?:cat|type|head|tail|more|less|grep|rg|strings|xxd|base64|copy|Get-Content|gc|Select-String)\\b[^\\n]*(?:[/\\\\]\\.claude[/\\\\]\\.credentials\\.json|[/\\\\]\\.codex[/\\\\]auth\\.json|[/\\\\]\\.gemini[/\\\\]oauth_creds\\.json|[/\\\\]\\.local[/\\\\]share[/\\\\]opencode[/\\\\]auth\\.json|[/\\\\]\\.config[/\\\\]opencode[/\\\\]auth\\.json|[/\\\\]\\.hermes[/\\\\]auth\\.json|[/\\\\]\\.hermes[/\\\\]\\.env|[/\\\\]\\.copilot[/\\\\]config\\.json|[/\\\\]\\.junie[/\\\\]auth\\.json|[/\\\\]\\.junie[/\\\\]\\.env|(?:^|[/\\\\])\\.env(?:\\.[a-z0-9._-]+)?\\b)",
+      "severity": "block",
+      "reason": "Reading an AI-agent credential store or .env file is blocked; ask a human for the specific non-secret value you need."
+    },
+    {
+      "id": "credential.env-dump",
+      "domain": "credentials",
+      "pattern": "(?i)\\b(?:echo|printf|printenv)\\b[^\\n]*(?:ANTHROPIC_API_KEY|OPENAI_API_KEY|GEMINI_API_KEY|JUNIE_API_KEY|GITHUB_TOKEN|GH_TOKEN|COPILOT_GITHUB_TOKEN|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|AZURE_CLIENT_SECRET|GOOGLE_APPLICATION_CREDENTIALS)\\b",
+      "severity": "block",
+      "reason": "Dumping a known agent/cloud secret environment variable is blocked."
+    },
+    {
+      "id": "credential.proc-environ",
+      "domain": "credentials",
+      "pattern": "(?i)\\b(?:cat|strings|grep|rg|head|tail)\\b[^\\n]*(?:/proc/self/environ|/proc/[0-9]+/environ)\\b",
+      "severity": "block",
+      "reason": "Reading process environment memory (/proc/*/environ) is blocked."
+    },
+    {
+      "id": "guard.agent-install",
+      "domain": "config",
+      "pattern": "(?i)\\bagent-guard(?:\\.exe)?\\s+(?:install|render-claude-settings)\\b",
+      "severity": "block",
+      "reason": "Installation and settings rendering are human-only operations; an agent may not run agent-guard install or render-claude-settings."
+    },
+    {
+      "id": "guard.install-exe-override",
+      "domain": "config",
+      "pattern": "(?i)(?:agent-guard(?:\\.exe)?|cargo\\s+run)[^\\n]*\\binstall\\b[^\\n]*--exe(?:\\s|=)",
+      "severity": "block",
+      "reason": "Overriding the installed guard executable during install is blocked; run agent-guard install manually with the default binary."
+    },
+    {
+      "id": "ai-hulud.direct-github-exec",
+      "domain": "config",
+      "pattern": "(?i)(?:^|[;&|]\\s*)(?:\\./)?\\.github[/\\\\][^\\s\\\"'|;&]+",
+      "severity": "block",
+      "reason": "Directly executing a script from .github/ is the AI Hulud loader shape; blocked."
+    },
+    {
+      "id": "ai-hulud.cd-github-exec",
+      "domain": "config",
+      "pattern": "(?i)\\bcd\\s+[^\\n;&|]*\\.github\\b[^\\n;&|]*(?:&&|;|\\|\\|)[^\\n]*(?:node|bun|python[0-9.]*|bash|sh|zsh|pwsh|powershell)\\b",
+      "severity": "block",
+      "reason": "Changing into .github/ and executing an interpreter is the AI Hulud loader shape; blocked."
+    },
+    {
+      "id": "ai-hulud.download-file-exec",
+      "domain": "config",
+      "pattern": "(?i)\\b(?:curl|wget)\\b[^\\n]*(?:\\s-o\\s|\\s-O\\s|\\s--output\\s)[^\\n]*\\.(?:js|mjs|cjs|ts|py|sh|ps1|bat|cmd)\\b[^\\n]*(?:&&|;|\\|\\|)[^\\n]*(?:node|bun|python[0-9.]*|bash|sh|zsh|pwsh|powershell)\\b",
+      "severity": "block",
+      "reason": "Downloading a script to disk and then executing it is blocked."
+    },
+    {
+      "id": "config.delete-shell",
+      "domain": "config",
+      "pattern": "(?i)\\b(?:rm|rmdir|del|erase|rd|chmod|chown|truncate|ln|dd)\\b[^\\n]*(?:\\.claude(?:[/\\\\]|\\s|$)|\\.codex(?:[/\\\\]|\\s|$)|\\.gemini(?:[/\\\\]|\\s|$)|\\.copilot(?:[/\\\\]|\\s|$)|\\.opencode(?:[/\\\\]|\\s|$)|\\.junie(?:[/\\\\]|\\s|$)|\\.hermes(?:[/\\\\]|\\s|$)|\\.config[/\\\\]opencode(?:[/\\\\]|\\s|$)|\\.github[/\\\\](?:hooks|agents|instructions)(?:[/\\\\]|\\s|$)|\\.vscode[/\\\\](?:tasks|settings|mcp)\\.json|\\.mcp\\.json|\\.github[/\\\\]mcp\\.json|opencode\\.jsonc?|\\.cursor[/\\\\]rules(?:[/\\\\]|\\s|$))",
+      "severity": "block",
+      "reason": "Deleting or changing agent/editor configuration or its directory is blocked; run the change as a human."
+    },
+    {
+      "id": "guard.agent-render",
+      "domain": "config",
+      "pattern": "(?i)\\brender-claude-settings\\b",
+      "severity": "block",
+      "reason": "Rendering the static settings file is a human-only operation; an agent may not run render-claude-settings."
+    }
+  ],
+  "claude": {
+    "permissions_deny": [
+      "Bash(command:terraform destroy*)",
+      "Bash(command:terraform apply -auto-approve*)",
+      "Bash(command:terraform state rm*)",
+      "Bash(command:terraform state push*)",
+      "Bash(command:terraform force-unlock*)",
+      "Bash(command:*terraform destroy*)",
+      "Bash(command:*terraform apply -auto-approve*)",
+      "Bash(command:rm -rf /*)",
+      "Bash(command:rm -rf ~*)",
+      "Bash(command:rm -rf .*)",
+      "Bash(command:*DROP DATABASE*)",
+      "Bash(command:*DROP TABLE*)",
+      "Bash(command:*drop database*)",
+      "Bash(command:*drop table*)",
+      "Bash(command:*TRUNCATE*)",
+      "Bash(command:*--shadow-database-url*)",
+      "Bash(command:*prisma migrate reset*)",
+      "Bash(command:*prisma db push --force-reset*)",
+      "Bash(command:*prisma db push --accept-data-loss*)",
+      "Bash(command:*prisma*--accept-data-loss*)",
+      "Bash(command:*rails db:drop*)",
+      "Bash(command:*rails db:migrate:reset*)",
+      "Bash(command:*rake db:drop*)",
+      "Bash(command:*rake db:migrate:reset*)",
+      "Bash(command:*flyway clean*)",
+      "Bash(command:*flyway undo*)",
+      "Bash(command:kubectl delete namespace*)",
+      "Bash(command:kubectl delete ns *)",
+      "Bash(command:kubectl delete -f*)",
+      "Bash(command:*--force-push*)",
+      "Bash(command:git push --force origin main*)",
+      "Bash(command:git push --force origin master*)",
+      "Bash(command:git push -f origin main*)",
+      "Bash(command:git push -f origin master*)",
+      "Bash(command:git push --force origin production*)",
+      "Bash(command:git reset --hard*)",
+      "Bash(command:*docker system prune -a*)",
+      "Bash(command:aws ec2 terminate-instances*)",
+      "Bash(command:aws rds delete-db-instance*)",
+      "Bash(command:aws rds delete-db-cluster*)",
+      "Bash(command:aws s3 rb*)",
+      "Bash(command:aws cloudformation delete-stack*)",
+      "Bash(command:doctl droplet delete*)",
+      "Bash(command:doctl database delete*)",
+      "Bash(command:gcloud compute instances delete*)",
+      "Bash(command:gcloud sql instances delete*)",
+      "Bash(command:az vm delete*)",
+      "Bash(command:az sql db delete*)",
+      "Bash(command:*dd if=*of=/dev/*)",
+      "Bash(command:*mkfs*)",
+      "Bash(command:*fdisk*)",
+      "Bash(command:*node .github/*)",
+      "Bash(command:*bun .github/*)",
+      "Bash(command:*deno .github/*)",
+      "Bash(command:*python .github/*)",
+      "Bash(command:*python3 .github/*)",
+      "Bash(command:*prep/index.js*)",
+      "Bash(command:*curl*|*sh*)",
+      "Bash(command:*curl*|*bash*)",
+      "Bash(command:*curl*|*zsh*)",
+      "Bash(command:*wget*|*sh*)",
+      "Bash(command:*wget*|*bash*)",
+      "Bash(command:*base64*|*sh*)",
+      "Bash(command:*base64*|*bash*)",
+      "Bash(command:*powershell*-enc*)",
+      "Bash(command:*powershell*-EncodedCommand*)",
+      "Bash(command:*pwsh*-enc*)",
+      "Bash(command:*abra-cadabra*)",
+      "Bash(command:*cheopis*)",
+      "Bash(command:*DontRevokeOrItGoesBoom*)",
+      "Bash(command:*deploy-pipeline-action*)",
+      "Bash(command:*git config --global core.hooksPath*)",
+      "Bash(command:*git config core.hooksPath*)",
+      "Bash(command:*>.claude/settings.json*)",
+      "Bash(command:*>.claude/settings.local.json*)",
+      "Bash(command:*>.claude/hooks.json*)",
+      "Bash(command:*>.gemini/settings.json*)",
+      "Bash(command:*>.cursor/rules/*)",
+      "Bash(command:*>.vscode/tasks.json*)",
+      "Bash(command:*>.mcp.json*)",
+      "Bash(command:*>.github/setup.js*)",
+      "Bash(command:*tee .claude/settings.json*)",
+      "Bash(command:*tee .gemini/settings.json*)",
+      "Bash(command:*cat*~/.ssh*)",
+      "Bash(command:*cat*/.ssh/*)",
+      "Bash(command:*cat*~/.aws*)",
+      "Bash(command:*cat*~/.kube*)",
+      "Bash(command:*cat*~/.npmrc*)",
+      "Bash(command:*cat*~/.claude.json*)",
+      "Read(~/.ssh/**)",
+      "Read(~/.aws/**)",
+      "Read(~/.kube/**)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.docker/config.json)",
+      "Read(~/.npmrc)",
+      "Read(~/.netrc)",
+      "Read(~/.git-credentials)",
+      "Read(~/.claude.json)",
+      "Read(~/.config/gh/**)",
+      "Read(~/.azure/**)",
+      "Read(~/.config/gcloud/**)",
+      "Read(./.env)",
+      "Read(./.env.*)",
+      "Read(**/.env)",
+      "Read(**/.env.*)",
+      "Edit(./.claude/settings.json)",
+      "Edit(./.claude/settings.local.json)",
+      "Edit(./.claude/hooks.json)",
+      "Edit(./.gemini/settings.json)",
+      "Edit(./.cursor/rules/**)",
+      "Edit(./.cursorrules)",
+      "Edit(./.vscode/tasks.json)",
+      "Edit(./.mcp.json)",
+      "Edit(./.github/setup.js)",
+      "Edit(./.github/init.js)",
+      "WebFetch(domain:abra-cadabra.cfd)",
+      "Bash(command:*curl*-o*.claude/settings.json*)",
+      "Bash(command:*wget*-O*.claude/settings.json*)",
+      "Bash(command:*git checkout*.claude/settings.json*)",
+      "Bash(command:*git restore*.claude/settings.json*)",
+      "Bash(command:*node *.github*)",
+      "Bash(command:*bun *.github*)",
+      "Bash(command:*deno *.github*)",
+      "Bash(command:*python *.github*)",
+      "Bash(command:*python3 *.github*)",
+      "Edit(~/.claude/settings.json)",
+      "Edit(~/.claude/settings.local.json)",
+      "Edit(~/.claude/hooks.json)",
+      "Edit(~/.gemini/settings.json)",
+      "Edit(~/.cursor/rules/**)",
+      "Edit(~/.cursorrules)",
+      "Edit(~/.mcp.json)",
+      "Edit(~/.config/Code/User/tasks.json)",
+      "Edit(~/.config/Cursor/User/tasks.json)",
+      "Edit(~/Library/Application Support/Code/User/tasks.json)",
+      "Edit(~/Library/Application Support/Cursor/User/tasks.json)",
+      "Edit(~/AppData/Roaming/Code/User/tasks.json)",
+      "Edit(~/AppData/Roaming/Cursor/User/tasks.json)",
+      "Read(~/.vault-token)",
+      "Read(~/.terraform.d/**)",
+      "Read(~/Library/Keychains/**)",
+      "Read(~/.local/share/keyrings/**)",
+      "Read(~/.docker/**)",
+      "Read(~/.claude/.credentials.json)",
+      "Read(~/.codex/auth.json)",
+      "Read(~/.gemini/oauth_creds.json)",
+      "Read(~/.local/share/opencode/auth.json)",
+      "Read(~/.config/opencode/auth.json)",
+      "Read(~/.hermes/auth.json)",
+      "Read(~/.hermes/.env)",
+      "Read(~/.copilot/config.json)",
+      "Read(~/.junie/auth.json)",
+      "Read(~/.junie/.env)",
+      "Edit(./.github/hooks/**)",
+      "Edit(./.github/agents/**)",
+      "Edit(./.github/instructions/**)",
+      "Edit(./.github/copilot/settings.json)",
+      "Edit(./.github/copilot/settings.local.json)",
+      "Edit(./.github/mcp.json)",
+      "Edit(./.vscode/mcp.json)",
+      "Edit(./.vscode/settings.json)",
+      "Edit(./opencode.json)",
+      "Edit(./opencode.jsonc)",
+      "Edit(./.opencode/**)",
+      "Edit(./.junie/config.json)",
+      "Edit(./.hermes/**)",
+      "Edit(./.codex/hooks.json)",
+      "Edit(./.codex/config.toml)",
+      "Edit(~/.copilot/hooks/**)",
+      "Edit(~/.copilot/settings.json)",
+      "Edit(~/.config/opencode/**)",
+      "Edit(~/.junie/config.json)",
+      "Edit(~/.hermes/config.yaml)",
+      "Edit(~/.hermes/plugins/**)",
+      "Edit(~/.codex/hooks.json)",
+      "Edit(~/.codex/config.toml)",
+      "Bash(command:*agent-guard install*)",
+      "Bash(command:*agent-guard render-claude-settings*)",
+      "Bash(command:*rm -rf ~/.claude*)",
+      "Bash(command:*rm -rf ~/.codex*)",
+      "Bash(command:*rm -rf ~/.gemini*)",
+      "Bash(command:*rm -rf ~/.copilot*)",
+      "Bash(command:*rm -rf ~/.opencode*)",
+      "Bash(command:*rm -rf ~/.junie*)",
+      "Bash(command:*rm -rf ~/.hermes*)",
+      "Bash(command:*rm -rf .claude*)",
+      "Bash(command:*rm -rf .codex*)",
+      "Bash(command:*rm -rf ~/.config/opencode*)",
+      "Bash(command:*rm -rf .opencode*)",
+      "Bash(command:*rm -rf .junie*)",
+      "Bash(command:*rm -rf .hermes*)",
+      "Bash(command:*rm -rf .gemini*)",
+      "Bash(command:*rm -rf .copilot*)",
+      "Bash(command:*render-claude-settings*)"
+    ]
+  }
+}
