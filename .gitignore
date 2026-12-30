@@ -3,3 +3,7 @@
 *.swo
 *~
 .env
+
+# local cargo cache for offline builds
+/.cargo/
+/target/

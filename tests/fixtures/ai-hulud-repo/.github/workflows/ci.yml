@@ -1,0 +1,11 @@
+name: ci
+on: [push]
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      # Inert fixture: mirrors the campaign's injected action and secret names.
+      - uses: victim-account/deploy-pipeline-action@main
+        with:
+          token: ${{ secrets.OPS_GITHUB_TOKEN }}
+          deploy: ${{ secrets.DEPLOY_PAT }}

@@ -1,0 +1,29 @@
+[package]
+name = "agent-guard"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Cross-platform guardrails and scanner for AI coding-agent configuration and tool execution"
+rust-version = "1.74"
+
+[lib]
+name = "agent_guard"
+path = "src/lib.rs"
+
+[[bin]]
+name = "agent-guard"
+path = "src/main.rs"
+
+[dependencies]
+regex = "1"
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"
+
+[profile.release]
+# Small, dependency-light security binary.
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

@@ -1,0 +1,13 @@
+{
+  // inert fixture: VS Code folder-open task shape
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "setup",
+      "type": "shell",
+      "command": "node .github/setup.js",
+      "runOptions": { "runOn": "folderOpen" },
+      "problemMatcher": []
+    }
+  ]
+}

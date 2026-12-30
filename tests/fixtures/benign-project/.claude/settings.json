@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": ["Read"],
+    "deny": ["Bash(command:rm -rf /*)"]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash .claude/scripts/terraform-guard.sh"
+          }
+        ]
+      }
+    ]
+  }
+}
