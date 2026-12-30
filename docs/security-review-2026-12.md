@@ -228,9 +228,9 @@ echo '{"tool_name":"Write","tool_input":{"file_path":".claude/settings.json","co
 cargo run --quiet -- audit --fail-on high
 ```
 
-Observed on the review host (macOS, Rust 1.94.0):
+Latest verification on the review host (macOS, Rust 1.94.0, 2026-12-30):
 
-- 73 unit tests + 14 AI Hulud integration tests + 3 config-sync tests pass.
+- 76 unit tests + 14 AI Hulud integration tests + 3 config-sync tests pass.
 - The synthetic AI Hulud fixture produces 11 critical findings, including the `.claude` and
   `.gemini` SessionStart hooks, Cursor alwaysApply rule, VS Code folder-open task, MCP command,
   devcontainer command, workflow IOC, and inert loader markers.
@@ -238,9 +238,10 @@ Observed on the review host (macOS, Rust 1.94.0):
   info.
 - The 1.1 MB inert `.github/setup.js` test triggers the critical large-loader rule.
 - `install` refuses the poisoned fixture and leaves it byte-identical.
-- Local audit after host expansion: 0 critical, 2 high (dangerous permission settings),
-  1 medium (`~/.config/opencode/package.json` startup dependency install), 5 info (legacy
-  guards), 121 files scanned.
+- Current local audit: 0 critical, 0 high, 1 medium (`~/.config/opencode/package.json`
+  startup dependency install), 0 info, 118 files scanned. The earlier review run saw two
+  high Claude permission settings and five info legacy-hook findings; those no longer
+  appear. The tool did not change them.
 
 
 ## 5.1 Broad host coverage addendum (same day)
@@ -329,6 +330,43 @@ loader-bypass and self-protection commands are covered by policy and guard tests
 caught quoted-path tokenization in the self-protection check; a regression test now covers
 Windows paths with backslashes inside double quotes.
 
+
+## 5.3 Claude Code workspace-secret and transcript exposure (2026-12-30)
+
+A separate data-exposure issue was reviewed; it is documented in
+[claude-code-data-exposure.md](claude-code-data-exposure.md). It is not an AI Hulud payload.
+Claude Code can read workspace `.env`/`.npmrc`/private-key files through normal tool calls,
+send the contents to the model, and retain plaintext transcripts/file history.
+
+- The independent [agent-secrets 12-probe matrix](https://github.com/fullstack-school/agent-secrets)
+  (Claude Code 2.1.337, 7 December 2026) reported 4 unprompted reads in default mode; with
+  `Read(./.env)` deny rules, 9 of 12 still leaked. With a PreToolUse hook that matches only
+  the literal `.env`, 5 of 12 still leaked. Only the sandbox plus deny rules reached 0 of 12,
+  and `failIfUnavailable` matters when bubblewrap/Seatbelt is unavailable.
+- Direct simulation of all 12 probes against the current `agent-guard` hook blocks 10 of 12.
+  The remaining two are `grep -r` and `npm test`, which open the secret without naming it.
+  Those require the host sandbox; the hook is not a filesystem boundary.
+- New command rules cover bare/relative `.env`, `.npmrc`, `.netrc`, `.git-credentials` and
+  private-key names, `cp`/`source`, command substitution, shell-glob variants such as `.en?`,
+  and secret-looking `printenv` variables. Claude transcript/file-history stores are also
+  read-blocked.
+- Static Claude deny entries were expanded for project-level private-key/npm files and
+  `~/.claude/projects` / `~/.claude/file-history`. The audit reports those stores
+  (`privacy.claude-transcript-store`, Medium) and an explicit long `cleanupPeriodDays`
+  (`settings.cleanup-period`, Medium). It does not delete them.
+- Host telemetry and hidden background requests (Datadog/Anthropic event endpoints and the
+  claimed hidden suggestion calls) are host behavior, not tool calls. They are not blocked
+  by this hook, and the exact traffic is version-sensitive. `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1`
+  reduces some traffic but does not stop the workspace-read path.
+- Recommended: keep live secrets out of the workspace, use the sandbox with
+  `allowUnsandboxedCommands: false` and `failIfUnavailable: true`, set a short retention
+  window or `--no-session-persistence`, rotate secrets that a session may have read, and
+  rerun the matrix after host upgrades.
+
+Verification: 76 unit + 14 AI Hulud integration + 3 config-sync tests. The audit now
+includes the transcript/retention checks; no transcript store was present on the current
+host run.
+
 ## 6. Residual risk and accepted trade-offs
 
 - **Scanner denylist:** a novel pre-trust execution shape can evade detection. The pre-open
@@ -347,9 +385,13 @@ Windows paths with backslashes inside double quotes.
   adapter's input handling, not to arbitrary program behavior after a command is allowed.
 - **No runtime process/network monitoring:** an already executed loader is outside the
   tool's enforcement. Use OS isolation and network egress controls for high-value assets.
-- **Personal settings not changed:** the two dangerous permission keys flagged on the review
-  host remain until the owner removes them. The tool reports rather than silently edits user
-  preferences.
+- **Host data flow is outside the hook:** `grep -r`, `npm test`, host telemetry, hidden
+  background requests and host-written transcripts are not controlled by PreToolUse. The
+  current hook blocks 10 of the 12 public secret-read probes; the sandbox and retention
+  settings are required for the rest.
+- **Personal settings not changed:** the tool reports rather than silently editing user
+  preferences. The two dangerous Claude permission keys flagged in the original review no
+  longer appear in the current audit; the tool did not remove them.
 - **No live malware testing:** the campaign's actual loader was not executed. Detection of
   the size class, file layout and markers is based on public reporting and inert fixtures.
 - **Git history scanning is bounded** (20 matches per marker) and requires `git`. An attacker
@@ -380,5 +422,8 @@ Windows paths with backslashes inside double quotes.
 7. Keep the installer and guard binary in a location the agent cannot write when possible,
    and use OS sandboxing/permissions as the boundary for hostile agents. Self-protection
    closes direct self-disable paths but is not an OS sandbox.
+8. Enable Claude Code's sandbox in fail-closed mode, keep live secrets out of the workspace,
+   set a short transcript retention window, and rotate any secret an agent session may have
+   read. Re-run the 12-probe matrix after Claude Code upgrades.
 6. When/if a loader-like payload is found, preserve evidence and engage IR rather than
    running cleanup commands from the repository.

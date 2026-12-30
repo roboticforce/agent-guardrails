@@ -194,7 +194,16 @@
       "Bash(command:*rm -rf .hermes*)",
       "Bash(command:*rm -rf .gemini*)",
       "Bash(command:*rm -rf .copilot*)",
-      "Bash(command:*render-claude-settings*)"
+      "Bash(command:*render-claude-settings*)",
+      "Read(**/id_rsa)",
+      "Read(**/id_ed25519)",
+      "Read(**/id_ecdsa)",
+      "Read(**/id_dsa)",
+      "Read(**/.npmrc)",
+      "Read(**/.netrc)",
+      "Read(**/.git-credentials)",
+      "Read(~/.claude/projects/**)",
+      "Read(~/.claude/file-history/**)"
     ]
   }
 }

@@ -225,13 +225,14 @@ isolation for untrusted repos. This repository does not pretend a shell hook can
 What the guard now does at the tool layer:
 
 - **Bash**: unified destructive-command policy plus AI Hulud loader/egress rules,
-  credential-read rules, and shell config-write rules.
+  credential-read rules (bare `.env`/`.npmrc`/private keys, `cp`, `source`, shell-glob
+  variants, secret `printenv`, and Claude transcript stores), and shell config-write rules.
 - **Read / Grep / Glob / View**: credential-path guard with `~`/`$HOME` and host-env
   expansion, canonical-target checks (symlink-aware), and a deny list for SSH, cloud,
   Kubernetes, npm/Docker, keychain, `.claude.json`, `.claude/.credentials.json`,
   `.codex/auth.json`, `.gemini/oauth_creds.json`, `~/.local/share/opencode/auth.json`,
-  `.hermes/auth.json`, `.copilot/config.json`, `.junie/auth.json`, `.env` and browser
-  credential stores.
+  `.hermes/auth.json`, `.copilot/config.json`, `.junie/auth.json`, `.env`, browser
+  credential stores, and Claude Code's `projects`/`file-history` transcript stores.
 - **Write / Edit / MultiEdit / NotebookEdit / `apply_patch` / Copilot `create`/`edit`**: refuses
   to let an agent modify executable agent/editor config (`.claude`, `.codex`, `.gemini`,
   `.cursor/rules`, `.vscode` tasks/settings/MCP, `.mcp.json`, `.github` hooks/agents/
@@ -250,6 +251,30 @@ What the guard now does at the tool layer:
 Static Claude `permissions.deny` rules are included as defense in depth, but the hook does not
 depend on them: host permission rules have had cwd/symlink edge cases, and not every host
 has the same rule language.
+
+## Claude Code data exposure and transcript retention
+
+A separate class of exposure is host data flow rather than malicious configuration: Claude
+Code can read workspace secrets such as `.env`, `.npmrc` and `id_rsa` through ordinary Read or
+Bash calls, and files read by the agent become part of the model conversation. Claude Code
+also writes plaintext session transcripts and file history under `~/.claude/projects` and
+`~/.claude/file-history` by default.
+
+The guard now:
+
+- blocks direct and shell variants of secret reads, including bare/relative names, `cp`,
+  `source`, command substitution, shell globs such as `.en?`, inline interpreters and secret
+  `printenv` calls;
+- blocks reads of the Claude transcript and file-history stores;
+- reports transcript stores and an explicitly long `cleanupPeriodDays` in `audit`; and
+- carries matching static Claude `permissions.deny` entries.
+
+In a direct simulation of the public 12-probe matrix, the hook blocks **10 of 12**. The two
+remaining cases — `grep -r` and `npm test` — can open `.env` without naming it and need the
+host sandbox to stop reliably. Claude Code's own telemetry and hidden background calls are
+host-level network behavior; the hook does not claim to block them. Read the technical note
+[claude-code-data-exposure.md](docs/claude-code-data-exposure.md) for the evidence, caveats
+and recommended sandbox/retention settings.
 
 ## What the scanner covers
 
@@ -333,6 +358,8 @@ The test suite includes:
   against a poisoned config;
 - self-protection tests for agent-run install/render, guard-binary writes/deletion, and
   loader-bypass commands;
+- secret-read regression tests for the public 12-probe `.env` matrix and Claude transcript
+  store protections;
 - a drift test that keeps `claude-code/settings.json` in sync with the embedded policy.
 
 **Fixtures are data only. Never run anything in `tests/fixtures/`.** See its README.

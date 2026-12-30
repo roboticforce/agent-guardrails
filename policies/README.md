@@ -3,8 +3,9 @@
 [`guardrails.json`](guardrails.json) is the single source of truth for executable policy:
 
 - `command_rules[]` — regex rules evaluated by the pre-tool hook against shell commands
-  (destructive infrastructure commands, AI Hulud loader/egress, credential access,
-  config writes/deletes, guard self-disable, persistence pivots);
+  (destructive infrastructure commands, AI Hulud loader/egress, credential access including
+  bare/obfuscated `.env` reads, config writes/deletes, guard self-disable, persistence
+  pivots);
 - `claude.permissions_deny[]` — static Claude Code defense-in-depth rules, also used by
   `agent-guard install` and rendered into `claude-code/settings.json`.
 

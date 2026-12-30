@@ -132,6 +132,11 @@ The architecture was re-thought around five decisions:
   including `.github` hooks/agents/instructions, OpenCode plugins/config, Hermes
   config/plugins, Junie config and Codex/Gemini settings. Workflow writes are screened for
   IOCs.
+- Bash credential rules include bare/relative `.env`, `.npmrc`, `.netrc`, `.git-credentials`
+  and private-key names, `cp`/`source`/command substitution/glob variants, secret
+  `printenv`, and Claude transcript/file-history paths. Direct reads of those transcript
+  stores are denied. `grep -r` and package scripts that open a secret without naming it
+  remain the host sandbox's job, not the hook's.
 - Codex `apply_patch` is parsed for `*** Add/Update/Delete File:` and unified-diff headers.
 - Self-protection: agent-run `agent-guard install`/`render-claude-settings`, writes to the
   running executable, and direct shell overwrite/delete/redirect of the guard binary are
@@ -175,6 +180,9 @@ anti-thesis of the old "read this repo and merge settings into your home directo
 - Global Claude/Codex/Gemini/Copilot/OpenCode/Hermes/Junie config, user hook/plugin
   directories, VS Code/Cursor user `tasks.json`, managed Claude Code settings, Copilot/Codex
   policy hook directories, and Hermes profile configs.
+- Claude Code's plaintext `~/.claude/projects` and `~/.claude/file-history` stores
+  (`privacy.claude-transcript-store`), plus an explicitly long `cleanupPeriodDays`
+  (`settings.cleanup-period`). These are data-retention findings, not AI Hulud indicators.
 - Loader staging directories: `~/.cheopis`, `~/.config/cheopis`, platform app-data variants.
 - Shell and git startup files for IOCs/persistence.
 - Never walks the whole home tree; never uses the suspect GitHub token to check GitHub.
@@ -327,3 +335,8 @@ blocking it requires editor-level trust controls plus the scanner.
   config stores closes obvious self-disable paths, but a determined agent with shell access
   can still use build tools or path aliases to replace a user-writable binary. We document
   that instead of claiming the hook is unbypassable.
+- **Credential-read coverage is not a filesystem boundary.** The hook blocks 10 of the 12
+  public secret-read probes; `grep -r` and `npm test` open files without naming them, and the
+  host's own telemetry/transcript writes are outside PreToolUse. The host sandbox and
+  retention settings are required for those cases. See
+  [claude-code-data-exposure.md](claude-code-data-exposure.md).

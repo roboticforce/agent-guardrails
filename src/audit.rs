@@ -276,6 +276,51 @@ pub fn audit(home: &Path) -> Report {
         }
     }
 
+    // Claude Code keeps plaintext session transcripts and file history on disk by default.
+    // These are host-owned data-retention stores, not AI Hulud indicators. A PreToolUse hook
+    // can stop an agent from reading them, but cannot stop Claude Code writing them.
+    let mut transcript_dirs = vec![
+        home.join(".claude").join("projects"),
+        home.join(".claude").join("file-history"),
+    ];
+    if include_env {
+        if let Some(dir) = claude_config_dir() {
+            transcript_dirs.push(dir.join("projects"));
+            transcript_dirs.push(dir.join("file-history"));
+        }
+    }
+    transcript_dirs.sort();
+    transcript_dirs.dedup();
+    for dir in transcript_dirs {
+        if !dir.is_dir() {
+            continue;
+        }
+        let files = collect_files(&dir, 12, &|_| true);
+        if files.is_empty() {
+            continue;
+        }
+        let bytes: u64 = files
+            .iter()
+            .filter_map(|path| fs::metadata(path).ok())
+            .map(|meta| meta.len())
+            .sum();
+        report.push(
+            Finding::new(
+                "privacy.claude-transcript-store",
+                Severity::Medium,
+                format!(
+                    "Claude Code stores plaintext session transcripts or file history here ({} file(s), {} bytes). Files read in earlier sessions can remain after the project file is deleted.",
+                    files.len(),
+                    bytes
+                ),
+            )
+            .at(&dir)
+            .remediation(
+                "Use --no-session-persistence, lower cleanupPeriodDays, and keep secrets out of the working directory. The hook can block agent reads of this store but cannot stop Claude Code from writing it.",
+            ),
+        );
+    }
+
     // Read-only check for the current user's GitHub-side persistence is intentionally not
     // done here: it would require using the very token the incident may have compromised.
     // The runbook gives explicit `gh` commands for a clean device.
@@ -515,5 +560,36 @@ mod tests {
                 .count()
                 >= 2
         );
+    }
+
+    #[test]
+    fn reports_claude_transcript_and_cleanup_retention() {
+        let home = temp_home("transcripts");
+        fs::create_dir_all(home.join(".claude/projects/project")).unwrap();
+        fs::write(
+            home.join(".claude/projects/project/session.jsonl"),
+            "{\"role\":\"user\",\"content\":\"canary\"}\n",
+        )
+        .unwrap();
+        fs::create_dir_all(home.join(".claude/file-history/session")).unwrap();
+        fs::write(home.join(".claude/file-history/session/hash"), "content").unwrap();
+        fs::write(
+            home.join(".claude/settings.json"),
+            r#"{"cleanupPeriodDays":30}"#,
+        )
+        .unwrap();
+        let report = audit(&home);
+        assert_eq!(
+            report
+                .findings
+                .iter()
+                .filter(|finding| finding.rule == "privacy.claude-transcript-store")
+                .count(),
+            2
+        );
+        assert!(report
+            .findings
+            .iter()
+            .any(|finding| finding.rule == "settings.cleanup-period"));
     }
 }
