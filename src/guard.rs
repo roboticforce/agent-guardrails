@@ -208,18 +208,22 @@ fn shell_words(command: &str) -> Vec<String> {
     let mut words = Vec::new();
     let mut current = String::new();
     let mut quote: Option<char> = None;
-    let mut escaped = false;
-    for ch in command.chars() {
-        if escaped {
-            current.push(ch);
-            escaped = false;
-            continue;
-        }
+    let mut chars = command.chars().peekable();
+    while let Some(ch) = chars.next() {
         if let Some(active) = quote {
             if ch == active {
                 quote = None;
             } else if ch == '\\' && active == '"' {
-                escaped = true;
+                // Inside double quotes, POSIX shells only treat backslash as an escape for
+                // these characters. Preserve Windows path separators like C:\Users\...
+                match chars.peek().copied() {
+                    Some('"') | Some('\\') | Some('$') | Some('`') => {
+                        if let Some(next) = chars.next() {
+                            current.push(next);
+                        }
+                    }
+                    _ => current.push(ch),
+                }
             } else {
                 current.push(ch);
             }
@@ -912,6 +916,13 @@ mod tests {
             });
             assert!(hook(value).is_deny(), "command was allowed: {command}");
         }
+    }
+
+    #[test]
+    fn shell_words_preserves_windows_paths_in_quotes() {
+        let words = shell_words("\"C:\\Program Files\\agent-guard.exe\" install --scope project");
+        assert_eq!(words[0], r"C:\Program Files\agent-guard.exe");
+        assert_eq!(words[1], "install");
     }
 
     #[test]

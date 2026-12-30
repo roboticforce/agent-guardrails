@@ -230,7 +230,7 @@ cargo run --quiet -- audit --fail-on high
 
 Observed on the review host (macOS, Rust 1.94.0):
 
-- 72 unit tests + 14 AI Hulud integration tests + 3 config-sync tests pass.
+- 73 unit tests + 14 AI Hulud integration tests + 3 config-sync tests pass.
 - The synthetic AI Hulud fixture produces 11 critical findings, including the `.claude` and
   `.gemini` SessionStart hooks, Cursor alwaysApply rule, VS Code folder-open task, MCP command,
   devcontainer command, workflow IOC, and inert loader markers.
@@ -324,8 +324,10 @@ Implemented:
 - Bare `render-claude-settings` is blocked even through `cargo run`, because it can rewrite
   settings with deny-only content and remove the hook.
 
-Verification increased to 72 unit + 14 AI Hulud integration + 3 config-sync tests. The
-loader-bypass and self-protection commands are covered by policy and guard tests.
+Verification increased to 73 unit + 14 AI Hulud integration + 3 config-sync tests. The
+loader-bypass and self-protection commands are covered by policy and guard tests. Windows CI
+caught quoted-path tokenization in the self-protection check; a regression test now covers
+Windows paths with backslashes inside double quotes.
 
 ## 6. Residual risk and accepted trade-offs
 
