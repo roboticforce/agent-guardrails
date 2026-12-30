@@ -56,6 +56,12 @@ Key limits to understand before relying on this project:
    changes to agent config directories. It cannot make a user-writable binary tamper-proof
    against an agent with unrestricted shell; use OS permissions, sandboxing or a read-only
    install location.
+9. **Host data flow and transcript retention are not blocked.** Claude Code can read
+   workspace secrets through ordinary tool calls, and host telemetry/transcript writes are
+   outside a PreToolUse hook. The guard blocks direct and shell secret-read variants and
+   reports transcript stores, but `grep -r`, `npm test`, host telemetry and host-written
+   transcripts require the sandbox, retention settings, and keeping live secrets out of the
+   workspace. See [docs/claude-code-data-exposure.md](docs/claude-code-data-exposure.md).
 
 ## Supported versions
 

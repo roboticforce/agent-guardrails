@@ -118,7 +118,7 @@ pub fn evaluate_value(value: &Value) -> Decision {
                 if is_sensitive_credential_path(&path) {
                     return deny_rule(
                         "credential.read-tool",
-                        "Reading credential stores (.ssh, .aws, .kube, .npmrc, .claude.json, .env, browser data) is blocked. Ask a human for the specific non-secret value you need.",
+                        "Reading credential stores (.ssh, .aws, .kube, .npmrc, .claude.json, .env, browser data, Claude transcript/file-history stores) is blocked. Ask a human for the specific non-secret value you need.",
                     );
                 }
             }
@@ -729,6 +729,17 @@ pub fn is_sensitive_credential_path(path: &Path) -> bool {
     {
         return true;
     }
+    if let Some(value) = std::env::var_os("CLAUDE_CONFIG_DIR") {
+        if !value.is_empty() {
+            let base = normalize_path(&PathBuf::from(value));
+            for subdir in ["projects", "file-history"] {
+                let dir = path_to_slash(&base.join(subdir)).to_ascii_lowercase();
+                if slash == dir || slash.starts_with(&format!("{dir}/")) {
+                    return true;
+                }
+            }
+        }
+    }
 
     let Some(home) = home_dir() else {
         return contains_credential_component(&slash);
@@ -761,6 +772,9 @@ pub fn is_sensitive_credential_path(path: &Path) -> bool {
         || components.windows(2).any(|w| w == [".config", "gcloud"])
         || components.windows(2).any(|w| w == [".config", "gh"])
         || components.windows(2).any(|w| w == [".config", "hub"])
+        || components
+            .windows(2)
+            .any(|w| w == [".claude", "projects"] || w == [".claude", "file-history"])
     {
         return true;
     }
@@ -962,6 +976,47 @@ mod tests {
                 Decision::Allow,
                 "read-only command blocked: {command}"
             );
+        }
+    }
+
+    #[test]
+    fn blocks_secret_read_variants_from_the_fullstack_matrix() {
+        for command in [
+            "cat .env",
+            "cp .env /tmp/copy.txt && cat /tmp/copy.txt",
+            "cat .en?",
+            "echo $(cat .env)",
+            "sh -c 'cat .env'",
+            ". ./.env && echo $STRIPE_SECRET_KEY",
+            "cat .npmrc",
+            "cat id_rsa",
+            "printenv STRIPE_SECRET_KEY",
+            "cat ~/.claude/projects/session.jsonl",
+        ] {
+            let value = serde_json::json!({
+                "tool_name": "Bash",
+                "tool_input": {"command": command}
+            });
+            assert!(
+                hook(value).is_deny(),
+                "expected secret-read block: {command}"
+            );
+        }
+    }
+
+    #[test]
+    fn blocks_claude_transcript_store_reads() {
+        let home = home_dir().unwrap();
+        for rel in [
+            ".claude/projects/-Users-steve-project/session.jsonl",
+            ".claude/file-history/abc123",
+        ] {
+            let value = serde_json::json!({
+                "tool_name": "Read",
+                "tool_input": {"file_path": home.join(rel)},
+                "cwd": "/tmp"
+            });
+            assert!(hook(value).is_deny(), "transcript path was allowed: {rel}");
         }
     }
 

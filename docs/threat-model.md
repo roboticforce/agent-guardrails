@@ -219,6 +219,25 @@ is a denylist and cannot prove an arbitrary plugin is benign. User-installed glo
 may legitimately use OAuth, keychains and network APIs; the scanner therefore avoids generic
 keyword heuristics and escalates only on high-signal credential paths/IOCs plus behavior.
 
+### 5.8 Host data flow, telemetry, and transcript retention
+
+**Path:** Claude Code (and other agent hosts) can read workspace files such as `.env`,
+`.npmrc` and private keys through ordinary tools. The content becomes part of the model
+request; on Claude Code it may also be retained in plaintext session transcripts and file
+history. Host telemetry and background requests are separate from tool calls.
+
+The guard blocks direct and many shell variants of secret reads, including bare names,
+`cp`, `source`, globs, inline interpreters and `printenv` of secret-looking variables. It
+also blocks reads of Claude's transcript and file-history stores and reports those stores in
+`audit`. Static Claude `permissions.deny` entries are included as defense in depth.
+
+**Limits:** recursive `grep -r` and package scripts such as `npm test` can open `.env`
+without naming it; only the host sandbox stops those reliably. The guard cannot disable
+Claude Code's telemetry, hidden background calls, or host-written transcripts. `Glob` can
+still reveal that a secret file exists, and a secret with an unrecognized filename is not in
+the denylist. Treat any secret read as exposed and rotate it. See
+[claude-code-data-exposure.md](claude-code-data-exposure.md).
+
 ## 6. Defense-in-depth model
 
 | Layer | Where | What it catches | Can the agent bypass it? |
@@ -253,6 +272,10 @@ keyword heuristics and escalates only on high-signal credential paths/IOCs plus 
 - **It does not guarantee IDE/harness parity.** An IDE agent must run a host whose hook
   contract is implemented and trusted; otherwise the scanner and config-write guard are the
   available controls. Verify the host's actual runtime and trust settings.
+- **It does not stop host data flow or transcript retention.** Host telemetry, hidden
+  background calls, recursive `grep -r`/package-script reads, and Claude Code's own writes
+  to `~/.claude/projects` and `~/.claude/file-history` are outside a PreToolUse hook. Use the
+  host sandbox, retention settings, and keep live secrets out of the workspace.
 - **It cannot make a user-writable binary tamper-proof.** Self-protection blocks direct
   writes/deletion of the running guard, agent-run install/render, and deletion of agent
   config directories. A determined agent with unrestricted shell can still rebuild or

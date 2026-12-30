@@ -183,6 +183,22 @@ using the clean device, after containment/backup:
 Where possible, prefer short-lived, scoped, repo-specific credentials over long-lived broad
 tokens. Remove unused credentials entirely.
 
+## 5.1 Agent transcript and workspace-secret exposure
+
+If an agent session may have read a workspace `.env`, `.npmrc`, private key or similar file,
+treat that secret as exposed even if no exfiltration is confirmed. Rotating it is safer than
+assuming it stayed local.
+
+Deleting the project file does not remove copies from the model request or from Claude Code's
+`~/.claude/projects` and `~/.claude/file-history` stores. `agent-guard audit` now reports
+those stores and an explicitly long `cleanupPeriodDays`; it does not delete them. Preserve
+what you need for review, then remove them as a human if your policy requires it.
+
+For future sessions: keep live secrets out of the working directory, use a failing-closed
+sandbox, set a short `cleanupPeriodDays` or start with `--no-session-persistence`, and re-run
+the 12-read matrix after Claude Code upgrades. Telemetry and hidden background traffic are
+host behavior; they are not disabled by this hook.
+
 ## 6. Validate and prevent recurrence
 
 - Review GitHub workflows/actions repos and npm/GH/CI audit events.

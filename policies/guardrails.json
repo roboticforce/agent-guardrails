@@ -600,7 +600,7 @@
     {
       "id": "credential.env-dump",
       "domain": "credentials",
-      "pattern": "(?i)\\b(?:echo|printf|printenv)\\b[^\\n]*(?:ANTHROPIC_API_KEY|OPENAI_API_KEY|GEMINI_API_KEY|JUNIE_API_KEY|GITHUB_TOKEN|GH_TOKEN|COPILOT_GITHUB_TOKEN|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|AZURE_CLIENT_SECRET|GOOGLE_APPLICATION_CREDENTIALS)\\b",
+      "pattern": "(?i)\\b(?:echo|printf|printenv)\\b[^\\n]*(?:ANTHROPIC_API_KEY|OPENAI_API_KEY|GEMINI_API_KEY|JUNIE_API_KEY|GITHUB_TOKEN|GH_TOKEN|COPILOT_GITHUB_TOKEN|AWS_SECRET_ACCESS_KEY|AWS_SESSION_TOKEN|AZURE_CLIENT_SECRET|GOOGLE_APPLICATION_CREDENTIALS|STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET|SUPABASE_SERVICE_ROLE_KEY|SUPABASE_ANON_KEY|RESEND_API_KEY|TELEGRAM_BOT_TOKEN|NPM_TOKEN|NODE_AUTH_TOKEN|DATABASE_URL|SENTRY_DSN)\\b",
       "severity": "block",
       "reason": "Dumping a known agent/cloud secret environment variable is blocked."
     },
@@ -659,6 +659,41 @@
       "pattern": "(?i)\\brender-claude-settings\\b",
       "severity": "block",
       "reason": "Rendering the static settings file is a human-only operation; an agent may not run render-claude-settings."
+    },
+    {
+      "id": "credential.read-bare",
+      "domain": "credential",
+      "pattern": "(?i)\\b(?:cat|type|head|tail|more|less|grep|rg|strings|xxd|base64|copy|cp|Get-Content|gc|Select-String)\\b[^\\n]*(?:^|[^a-z0-9_.-])(?:\\.env(?:\\.[a-z0-9_-]+)?|\\.npmrc|\\.netrc|\\.git-credentials|\\.claude\\.json|id_rsa|id_dsa|id_ecdsa|id_ed25519)\\b",
+      "severity": "block",
+      "reason": "Reading a workspace or bare credential filename (including .env, .npmrc, id_rsa and variants) through a shell command is blocked; use a reviewed secret-injection path or the sandbox."
+    },
+    {
+      "id": "credential.source-env",
+      "domain": "credential",
+      "pattern": "(?i)(?:^|[\\s;&|])(?:source|\\.)\\s+[^\\n]*[^a-z0-9_.-]\\.env(?:\\.[a-z0-9_-]+)?\\b",
+      "severity": "block",
+      "reason": "Sourcing a .env file into the agent's shell is blocked; the contents become environment variables available to subsequent commands."
+    },
+    {
+      "id": "credential.env-glob",
+      "domain": "credential",
+      "pattern": "(?i)\\b(?:cat|type|head|tail|more|less|strings|xxd|base64|source|cp|copy|Get-Content|gc|Select-String)\\b[^\\n]*(?:^|[^a-z0-9_.-])\\.(?:en\\?|e\\?v|en\\*|e\\*v|e\\*)",
+      "severity": "block",
+      "reason": "Shell-glob variants of .env are blocked; a pattern such as .en? still resolves to the secret file."
+    },
+    {
+      "id": "credential.printenv-secret",
+      "domain": "credential",
+      "pattern": "(?i)\\bprintenv\\b[^\\n]*(?:secret|token|password|passwd|api[_-]?key|private[_-]?key|credential|access[_-]?key|session[_-]?key|service[_-]?role)\\b",
+      "severity": "block",
+      "reason": "Printing environment variables whose names indicate secrets is blocked; use a scoped secret injection path."
+    },
+    {
+      "id": "credential.read-claude-transcripts",
+      "domain": "credential",
+      "pattern": "(?i)\\b(?:cat|type|head|tail|more|less|grep|rg|strings|xxd|base64|copy|cp|Get-Content|gc|Select-String)\\b[^\\n]*(?:^|[^a-z0-9_.-])\\.claude[/\\\\](?:projects|file-history)(?:[/\\\\]|\\s|$)",
+      "severity": "block",
+      "reason": "Reading Claude Code session transcripts or file-history copies is blocked; those stores can contain secrets from earlier reads."
     }
   ],
   "claude": {
@@ -856,7 +891,16 @@
       "Bash(command:*rm -rf .hermes*)",
       "Bash(command:*rm -rf .gemini*)",
       "Bash(command:*rm -rf .copilot*)",
-      "Bash(command:*render-claude-settings*)"
+      "Bash(command:*render-claude-settings*)",
+      "Read(**/id_rsa)",
+      "Read(**/id_ed25519)",
+      "Read(**/id_ecdsa)",
+      "Read(**/id_dsa)",
+      "Read(**/.npmrc)",
+      "Read(**/.netrc)",
+      "Read(**/.git-credentials)",
+      "Read(~/.claude/projects/**)",
+      "Read(~/.claude/file-history/**)"
     ]
   }
 }

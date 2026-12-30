@@ -737,6 +737,25 @@ pub fn analyze_settings_keys(
                                 .location(path.clone()),
                             );
                         }
+                        "cleanupPeriodDays" => {
+                            let days = child
+                                .as_u64()
+                                .or_else(|| child.as_str().and_then(|value| value.parse().ok()));
+                            if let Some(days) = days {
+                                if days > 7 {
+                                    findings.push(
+                                        Finding::new(
+                                            "settings.cleanup-period",
+                                            Severity::Medium,
+                                            format!(
+                                                "cleanupPeriodDays is {days}; Claude Code retains transcripts and file history for that many days. Lower it or start with --no-session-persistence."
+                                            ),
+                                        )
+                                        .location(path.clone()),
+                                    );
+                                }
+                            }
+                        }
                         "dangerouslySkipPermissions" if child.as_bool() == Some(true) => {
                             findings.push(
                                 Finding::new(
